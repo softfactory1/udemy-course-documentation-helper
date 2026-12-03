@@ -1,0 +1,24 @@
+services:
+  langchain-docs-store:
+    # Official Postgres 19 image + pgvector extension preinstalled
+    image: pgvector/pgvector:0.8.7-pg19
+    container_name: langchain-docs-pgvector
+    #restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-vectordb}
+    ports:
+      - "5438:5432"
+    volumes:
+      # Postgres 18+ images keep data under /var/lib/postgresql/<major>/docker,
+      # so mount the parent directory (not /var/lib/postgresql/data).
+      - pgdata-langchain-docs-store:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata-langchain-docs-store:

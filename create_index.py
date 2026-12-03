@@ -1,21 +1,20 @@
-import os
+from langchain_postgres import PGVectorStore
+from langchain_postgres.v2.indexes import DistanceStrategy, HNSWIndex
 
-from dotenv import load_dotenv
-from pinecone import Pinecone, ServerlessSpec
-
-load_dotenv()
+from db import ENGINE
+from embeddings_db import EMBEDDING_SIZE, EMBEDDING_TABLE, METADATA_COLUMNS, EMBEDDINGS, METADATA_NAMES
 
 if __name__ == "__main__":
-    pc = Pinecone(api_key=os.environ["PINECONE_API_KEY"])
-    index_name = "langchain-docs"
-
-    if pc.has_index(index_name):
-        print(f"Index '{index_name}' already exists")
-    else:
-        pc.create_index(
-            name=index_name,
-            dimension=1536,  # the size of OpenAI's text-embedding-3-small vectors
-            metric="cosine",
-            spec=ServerlessSpec(cloud="aws", region="us-east-1"),
-        )
-        print(f"Index '{index_name}' created")
+    ENGINE.init_vectorstore_table(
+        table_name=EMBEDDING_TABLE,
+        vector_size=EMBEDDING_SIZE,
+        metadata_columns=METADATA_COLUMNS,
+        overwrite_existing=True,
+    )
+    store = PGVectorStore.create_sync(
+        engine=ENGINE,
+        table_name=EMBEDDING_TABLE,
+        embedding_service=EMBEDDINGS,
+        metadata_columns=METADATA_NAMES,
+    )
+    store.apply_vector_index(HNSWIndex(distance_strategy=DistanceStrategy.COSINE_DISTANCE))
